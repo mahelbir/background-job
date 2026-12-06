@@ -1,6 +1,6 @@
 {
   "name": "background-job",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": false,
   "description": "Managed background jobs with controlled execution loops and per-job enabling, disabling, suspension, and cooldown for long-running workers.",
   "keywords": [
