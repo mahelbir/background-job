@@ -1,6 +1,6 @@
 import {describe, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sleepMs} from 'melperjs';
+import {sleep} from 'melperjs';
 import {BackgroundJob, BackgroundJobRunner, BackgroundJobDefinitionError} from '../src/index.js';
 
 function makeRunner(name) {
@@ -225,13 +225,13 @@ describe('BackgroundJobRunner._startJob loop', () => {
 
     test('with isFixedDelay=false, total time is bounded by N * delay', async () => {
         const executeMs = 30;
-        const delay = 80;
+        const delayMs = 80;
         const iterations = 3;
 
         class SlowJob extends BackgroundJob {
             async execute() {
                 this.runs = (this.runs || 0) + 1;
-                await sleepMs(executeMs);
+                await sleep(executeMs);
                 if (this.runs >= iterations) {
                     this.runner.disableJob(this.id);
                 }
@@ -241,22 +241,22 @@ describe('BackgroundJobRunner._startJob loop', () => {
         const runner = makeRunner();
         runner.enabledJobs[1] = true;
         const start = Date.now();
-        await runner._startJob({id: 1, jobClass: SlowJob, delayMs: delay, isFixedDelay: false});
+        await runner._startJob({id: 1, jobClass: SlowJob, delayMs, isFixedDelay: false});
         const elapsed = Date.now() - start;
 
         assert.ok(elapsed >= iterations * executeMs, `elapsed=${elapsed} should be >= ${iterations * executeMs}`);
-        assert.ok(elapsed < iterations * (delay + executeMs), `elapsed=${elapsed} should be < ${iterations * (delay + executeMs)} (would mean delay was added on top of execute)`);
+        assert.ok(elapsed < iterations * (delayMs + executeMs), `elapsed=${elapsed} should be < ${iterations * (delayMs + executeMs)} (would mean delay was added on top of execute)`);
     });
 
     test('default mode (isFixedDelay unspecified) behaves as true — sleeps full delay', async () => {
         const executeMs = 20;
-        const delay = 60;
+        const delayMs = 60;
         const iterations = 3;
 
         class SlowJob extends BackgroundJob {
             async execute() {
                 this.runs = (this.runs || 0) + 1;
-                await sleepMs(executeMs);
+                await sleep(executeMs);
                 if (this.runs >= iterations) {
                     this.runner.disableJob(this.id);
                 }
@@ -267,22 +267,22 @@ describe('BackgroundJobRunner._startJob loop', () => {
         runner.enabledJobs[1] = true;
         const start = Date.now();
         // Note: no isFixedDelay passed — should default to true.
-        await runner._startJob({id: 1, jobClass: SlowJob, delayMs: delay});
+        await runner._startJob({id: 1, jobClass: SlowJob, delayMs});
         const elapsed = Date.now() - start;
 
-        const minExpected = iterations * (executeMs + delay) - delay;
+        const minExpected = iterations * (executeMs + delayMs) - delayMs;
         assert.ok(elapsed >= minExpected, `elapsed=${elapsed} should be >= ${minExpected} (default must be false-mode)`);
     });
 
     test('with isFixedDelay=true, sleeps the full delay after each execute', async () => {
         const executeMs = 20;
-        const delay = 60;
+        const delayMs = 60;
         const iterations = 3;
 
         class SlowJob extends BackgroundJob {
             async execute() {
                 this.runs = (this.runs || 0) + 1;
-                await sleepMs(executeMs);
+                await sleep(executeMs);
                 if (this.runs >= iterations) {
                     this.runner.disableJob(this.id);
                 }
@@ -292,12 +292,12 @@ describe('BackgroundJobRunner._startJob loop', () => {
         const runner = makeRunner();
         runner.enabledJobs[1] = true;
         const start = Date.now();
-        await runner._startJob({id: 1, jobClass: SlowJob, delayMs: delay, isFixedDelay: true});
+        await runner._startJob({id: 1, jobClass: SlowJob, delayMs, isFixedDelay: true});
         const elapsed = Date.now() - start;
 
         // Expect roughly iterations * (executeMs + delay), with the final delay also waited.
         // Use a generous lower bound to avoid flakiness; the upper bound proves delay was NOT absorbed by execute.
-        const minExpected = iterations * (executeMs + delay) - delay;
+        const minExpected = iterations * (executeMs + delayMs) - delayMs;
         assert.ok(elapsed >= minExpected, `elapsed=${elapsed} should be >= ${minExpected}`);
     });
 

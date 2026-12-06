@@ -1,7 +1,7 @@
 # Background Job
 
 [![npm version](https://img.shields.io/npm/v/background-job.svg)](https://www.npmjs.com/package/background-job)
-[![license](https://img.shields.io/npm/l/background-job.svg)](LICENSE)
+[![license](https://img.shields.io/github/license/mahelbir/background-job.svg)](https://github.com/mahelbir/background-job/blob/HEAD/LICENSE)
 
 Managed background jobs with controlled execution loops and per-job enabling, disabling, suspension, and cooldown for
 long-running workers.
@@ -12,7 +12,7 @@ long-running workers.
 npm i background-job
 ```
 
-Ships a dual ESM/CJS build, so both forms are supported:
+The package ships both ESM and CommonJS builds:
 
 ```javascript
 // ES Module
@@ -28,7 +28,8 @@ Subclass `BackgroundJob` for the work and `BackgroundJobRunner` to enumerate whi
 
 ### Fixed worker pool
 
-A set of identical workers that each loop with a delay — sized from config, backing off when there is nothing to do:
+Identical workers that each loop with a delay. Config sets the pool size, and a worker backs off when there is nothing
+to do:
 
 ```javascript
 import {BackgroundJob, BackgroundJobRunner} from "background-job";
@@ -55,7 +56,7 @@ await new QueueRunner("queue").executeJobs(); // runs forever, polling for execu
 
 ### One job per entity
 
-When the work is dynamic — one job per row from a data source — return the `BackgroundJobDefinition` objects directly.
+When the work is dynamic, such as one job per row from a data source, return `BackgroundJobDefinition` objects directly.
 `initParams` carries per-job context into `init()`, and the lifecycle hooks set up and tear down resources:
 
 ```javascript
@@ -91,8 +92,8 @@ class AccountRunner extends BackgroundJobRunner {
 await new AccountRunner("account").executeJobs();
 ```
 
-Returning a job's id keeps it running; omitting it on a later poll disables it (and triggers its `destroy()`).
-`getExecutableJobs()` is the single source of truth for what should be active.
+`getExecutableJobs()` decides which jobs are active on every poll. A returned id keeps its job running. If a later poll
+leaves the id out, the runner disables the job and calls its `destroy()` once the loop ends.
 
 ## How it works
 
@@ -104,14 +105,14 @@ thundering herd, then loops its own `execute()` with the configured delay until 
 
 ### `BackgroundJob`
 
-Base class for an individual job. The runner instantiates it for you — subclass and override the hooks.
+Base class for an individual job. You subclass it and override the hooks; the runner creates the instances.
 
 | Member                              | Description                                                                                     |
 |-------------------------------------|-------------------------------------------------------------------------------------------------|
 | `async execute()`                   | **Abstract.** The job's work; must be overridden or it throws. Called repeatedly while enabled. |
 | `init(params)`                      | Optional setup hook, called once before the loop starts.                                        |
 | `destroy()`                         | Optional teardown hook, called once after the loop ends.                                        |
-| `isEnabled()`                       | `boolean` — whether this job is still enabled in the runner.                                    |
+| `isEnabled()`                       | Returns whether this job is still enabled in the runner.                                        |
 | `disable(suspendDurationMs = 5000)` | Disables the job and suspends it for a cooldown; pass `0` to disable without suspending.        |
 | `runner` / `id` / `name`            | The owning runner, this job's id, and its derived name (`"<base> #<id>"`).                      |
 
@@ -131,15 +132,15 @@ Orchestrator that owns enabled/running/suspended state per job id.
 
 ### `BackgroundJobDefinition`
 
-The object returned (per job) by `getExecutableJobs()`:
+`getExecutableJobs()` returns one of these per job:
 
 | Field          | Type                   | Description                                                                                                                                                          |
 |----------------|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `id`           | `string \| number`     | Unique job identifier.                                                                                                                                               |
 | `jobClass`     | `typeof BackgroundJob` | The `BackgroundJob` subclass to instantiate.                                                                                                                         |
-| `initParams`   | `*`                    | Optional — passed to the job's `init()`.                                                                                                                             |
-| `delayMs`      | `number`               | Optional (default `0`) — delay between executions in ms.                                                                                                             |
-| `isFixedDelay` | `boolean`              | Optional (default `true`) — when `true`, the full delay is waited after each execute (fixed-delay); when `false`, execute time counts toward the delay (fixed-rate). |
+| `initParams`   | `*`                    | Optional. Passed to the job's `init()`.                                                                                                                              |
+| `delayMs`      | `number`               | Optional, default `0`. Delay between executions in ms.                                                                                                               |
+| `isFixedDelay` | `boolean`              | Optional, default `true`. When `true`, the job waits the full delay after each run (fixed-delay); when `false`, execute time counts toward the delay (fixed-rate).   |
 
 ## Support
 

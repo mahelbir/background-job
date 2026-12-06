@@ -1,4 +1,4 @@
-import {forever, randomInteger, sleepMs} from "melperjs";
+import {forever, randomInteger, sleep} from "melperjs";
 import {BackgroundJob} from "./background-job.js";
 import {notImplemented, BackgroundJobDefinitionError} from "./utils.js";
 
@@ -94,11 +94,11 @@ export class BackgroundJobRunner {
             }
             if (definition.delayMs > 0) {
                 if (definition.isFixedDelay) {
-                    await sleepMs(definition.delayMs);
+                    await sleep(definition.delayMs);
                 } else {
                     const remaining = definition.delayMs - (Date.now() - startTime);
                     if (remaining > 0) {
-                        await sleepMs(remaining);
+                        await sleep(remaining);
                     }
                 }
             }
@@ -139,7 +139,7 @@ export class BackgroundJobRunner {
      * @returns {Promise<void>}
      */
     async executeJobs(pollIntervalMs = 1000) {
-        await forever(pollIntervalMs, async () => {
+        await forever(async () => {
             const jobs = await this.getExecutableJobs();
             this._validateJobs(jobs);
             this.enabledJobs = {};
@@ -156,15 +156,17 @@ export class BackgroundJobRunner {
                 }
 
                 if (this.isJobEnabled(id) && !this.isJobRunning(id)) {
-                    await sleepMs(randomInteger(300, 1000));
+                    await sleep(randomInteger(300, 1000));
                     this._startJob(job).catch(console.error);
                 }
             }
-        }, (e) => {
-            if (e instanceof BackgroundJobDefinitionError) {
-                throw e;
+        }, pollIntervalMs, {
+            onError: (e) => {
+                if (e instanceof BackgroundJobDefinitionError) {
+                    throw e;
+                }
+                console.error(`[${this.name}] error`, e);
             }
-            console.error(`[${this.name}] error`, e);
         });
     }
 
